@@ -1,0 +1,120 @@
+1. Lựa chọn Annotation cho từng nghiệp vụ
+
+Trong hệ thống tạo mới Tour du lịch, mỗi yêu cầu nghiệp vụ sẽ được ánh xạ với các Annotation phù hợp nhằm đảm bảo dữ liệu đầu vào luôn hợp lệ.
+
+1.1. Mã Tour (tourCode)
+
+Yêu cầu: Mã tour phải bắt đầu bằng VN_ hoặc INT_, theo sau là đúng 5 chữ số.
+
+Giải pháp:
+
+Sử dụng @NotBlank để đảm bảo người dùng bắt buộc phải nhập dữ liệu.
+Sử dụng @Pattern để kiểm tra định dạng chuỗi theo biểu thức chính quy.
+
+Điều này giúp kiểm soát chặt chẽ format của mã tour ngay từ đầu.
+
+1.2. Giá tiền (adultPrice và childPrice)
+
+Yêu cầu:
+
+Giá phải lớn hơn 0.
+Giá trẻ em phải nhỏ hơn hoặc bằng giá người lớn.
+
+Giải pháp:
+
+Ở cấp độ field:
+Sử dụng @NotNull để tránh giá trị null.
+Sử dụng @Positive để đảm bảo giá trị lớn hơn 0.
+Ở cấp độ class:
+Tạo Custom Annotation (ví dụ: @ValidPrice) để so sánh giữa adultPrice và childPrice.
+
+Lý do cần class-level validation là vì việc so sánh hai thuộc tính không thể thực hiện bằng các annotation đơn lẻ.
+
+1.3. Lịch trình (startDate và endDate)
+
+Yêu cầu:
+
+Ngày khởi hành phải từ hiện tại trở đi.
+Ngày kết thúc phải sau ngày khởi hành.
+
+Giải pháp:
+
+Ở cấp độ field:
+Sử dụng @NotNull để đảm bảo không bỏ trống.
+Sử dụng @FutureOrPresent cho startDate.
+Ở cấp độ class:
+Tạo Custom Annotation (ví dụ: @ValidDateRange) để kiểm tra mối quan hệ giữa startDate và endDate.
+1.4. Giao diện Thymeleaf
+
+Yêu cầu:
+
+Khi validation thất bại, form phải giữ lại dữ liệu người dùng đã nhập.
+Hiển thị lỗi ngay dưới từng ô nhập.
+
+Giải pháp:
+
+Sử dụng th:field để binding dữ liệu giữa form và DTO.
+Sử dụng th:errors để hiển thị thông báo lỗi.
+Sử dụng BindingResult để nhận và truyền lỗi từ backend về view.
+2. Luồng xử lý dữ liệu (Flow)
+
+Quy trình xử lý dữ liệu khi người dùng tạo mới tour được mô tả như sau:
+
+Người dùng nhập thông tin vào form và nhấn nút Submit.
+Dữ liệu được gửi từ trình duyệt lên Controller thông qua phương thức POST.
+Spring tiến hành binding dữ liệu vào đối tượng TourDto.
+Annotation @Valid được kích hoạt để thực hiện validation.
+Hệ thống tiến hành kiểm tra:
+Các annotation có sẵn như @NotNull, @Pattern, @Positive, @FutureOrPresent.
+Các custom validator như kiểm tra giá và kiểm tra ngày.
+Nếu phát hiện lỗi:
+Các lỗi sẽ được lưu vào đối tượng BindingResult.
+Controller trả lại form ban đầu kèm theo dữ liệu đã nhập và thông báo lỗi.
+Thymeleaf hiển thị lỗi ngay dưới các trường tương ứng.
+Nếu không có lỗi:
+Dữ liệu được xử lý tiếp (lưu database).
+Hệ thống chuyển hướng sang trang thành công.
+PHẦN 3: KỊCH BẢN TEST RỦI RO
+
+Để đảm bảo hệ thống hoạt động ổn định và không bị lỗi nghiêm trọng (crash server), cần kiểm thử với các bộ dữ liệu “độc hại” mà người dùng có thể cố tình nhập sai.
+
+Test Case 1: Ngày kết thúc trước ngày khởi hành
+Input:
+startDate: 2026-05-10
+endDate: 2026-05-05
+Vấn đề:
+Vi phạm logic thời gian
+Cách hệ thống xử lý:
+Custom validator @ValidDateRange phát hiện lỗi
+Trả về thông báo: “Ngày kết thúc phải sau ngày khởi hành”
+Không cho lưu dữ liệu
+Không xảy ra lỗi hệ thống
+Test Case 2: Giá trẻ em lớn hơn giá người lớn
+Input:
+adultPrice: 1.000.000
+childPrice: 1.200.000
+Vấn đề:
+Vi phạm quy tắc giá
+Cách hệ thống xử lý:
+Custom validator @ValidPrice phát hiện lỗi
+Trả về thông báo phù hợp
+Ngăn không cho dữ liệu sai đi vào database
+Test Case 3: Mã tour sai định dạng
+Input:
+tourCode: ABC123
+Vấn đề:
+Không đúng format quy định
+Cách hệ thống xử lý:
+Annotation @Pattern phát hiện lỗi
+Hiển thị thông báo lỗi ngay dưới ô nhập
+Không gây lỗi hệ thống
+Test Case 4: Giá trị null hoặc bỏ trống
+Input:
+tourCode: null
+adultPrice: null
+Vấn đề:
+Thiếu dữ liệu bắt buộc
+Cách hệ thống xử lý:
+@NotNull và @NotBlank xử lý
+Trả lỗi rõ ràng cho người dùng
+Không phát sinh NullPointerException
